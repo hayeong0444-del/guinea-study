@@ -9,7 +9,7 @@ function buildEngine(facts,pairs,bank,ex){
   const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
   const groups={};facts.forEach(f=>(groups[f.n]??=[]).push(f));const names=Object.keys(groups);
   const related={};pairs.forEach(([a,b])=>{(related[a]??=[]).push(b);(related[b]??=[]).push(a)});
-  const weak=new Set(["f027","f028","f030","f035","f039","f044","f049","f052","f059","f062","f067","f069","f071","f081","f089","x005","x009","x010","x015","x016","x018","x027","x030","x031","x033"]);
+  const weak=new Set(["f028","f030","f035","f039","f044","f049","f052","f059","f062","f067","f069","f071","f081","f089","x005","x009","x010","x015","x016","x018","x027","x030","x031","x033"]);
   const safe=facts.filter(f=>!weak.has(f.id));
   const distinct=n=>groups[n].filter(f=>!weak.has(f.id));
   const text=(f,v)=>v?f.v:f.t;
@@ -101,7 +101,7 @@ function persist(key,v){try{localStorage.setItem(key,JSON.stringify(v));return t
 let wrong=load('philosophy-review-v2',{}),stars=load('philosophy-stars-v1',{}),seen=new Set(load('philosophy-seen-v1',[]));
 let level=1,round=[],pos=0,score=0,answered=false,mode='normal',tab='quiz',noteFilter='star',lastPicked='',continuous=false;
 function getQ(rec,id){return rec&&typeof rec==='object'&&rec.q?rec.q:baseById.get(id)}
-function entries(obj){return Object.entries(obj).map(([id,rec])=>({id,q:getQ(rec,id),picked:typeof rec==='object'?rec.picked:''})).filter(x=>x.q)}
+function entries(obj){return Object.entries(obj).map(([id,rec])=>({id,q:getQ(rec,id),picked:typeof rec==='object'?rec.picked:'',missed:typeof rec==='object'?rec.missed||'':''})).filter(x=>x.q)}
 function current(){return round[pos]}
 function saveWrong(){persist('philosophy-review-v2',wrong)}
 function saveStars(){persist('philosophy-stars-v1',stars)}
@@ -109,7 +109,7 @@ function saveSeen(){persist('philosophy-seen-v1',Array.from(seen).slice(-18000))
 function stat(){const n=Object.keys(stars).length;const m=entries(wrong).length;$('review').textContent='오답 복습 ('+m+')';$('review').disabled=!m;$('tabNotes').textContent='오답노트 ('+n+')';$('noteStar').textContent='별표 ('+n+')';$('noteWrong').textContent='미해결 오답 ('+m+')';document.querySelectorAll('[data-l]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.l===level&&mode==='normal')));updateStar()}
 function updateStar(){const q=current(),b=$('star');b.hidden=!q;b.disabled=!q;if(!q)return;const active=!!stars[q.id];b.textContent=active?'★ 저장됨':'☆ 문제 저장';b.setAttribute('aria-pressed',String(active));}
 function showTab(t){tab=t;$('quizPanel').hidden=t!=='quiz';$('notesPanel').hidden=t!=='notes';$('tabQuiz').setAttribute('aria-pressed',String(t==='quiz'));$('tabNotes').setAttribute('aria-pressed',String(t==='notes'));if(t==='notes')renderNotes()}
-function toggleStar(q,picked){if(!q)return;if(stars[q.id])delete stars[q.id];else stars[q.id]={q,picked:picked||'',savedAt:Date.now()};saveStars();stat();if(tab==='notes')renderNotes()}
+function toggleStar(q,picked){if(!q)return;if(stars[q.id])delete stars[q.id];else stars[q.id]={q,picked:picked||'',missed:picked&&picked!==q.opts[0]?picked:'',savedAt:Date.now()};saveStars();stat();if(tab==='notes')renderNotes()}
 function startNormal(){mode='normal';continuous=$('count').value==='endless';const n=continuous?15:Number($('count').value);round=ENGINE.batch(level,+$('unit').value,n,seen);pos=0;score=0;showTab('quiz');stat();render()}
 function startReview(type,one){mode=type;continuous=false;const recs=type==='star'?entries(stars):entries(wrong);round=one?[one]:ENGINE.shuffle(recs.map(x=>x.q));pos=0;score=0;showTab('quiz');stat();render()}
 function element(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e}
@@ -123,7 +123,7 @@ function render(){
   const q=current();$('stem').textContent=q.stem;$('origin').textContent=q.id.startsWith('G')?'자동 생성 문제':'기존 문제은행';if(q.lead){$('lead').textContent=q.lead;$('lead').hidden=false}
   const options=ENGINE.shuffle(q.opts.map((t,i)=>({t,ok:i===0})));
   options.forEach((o,i)=>{const b=element('button','opt');b.type='button';b.append(element('span','num',['①','②','③','④','⑤'][i]),element('div','opt-text',o.t));b.addEventListener('click',()=>{
-    if(answered)return;answered=true;lastPicked=o.t;if(o.ok){score++;delete wrong[q.id]}else{wrong[q.id]={q,picked:o.t}}if(stars[q.id]){stars[q.id]={...stars[q.id],q,picked:o.t};saveStars()}seen.add(q.id);saveSeen();saveWrong();stat();
+    if(answered)return;answered=true;lastPicked=o.t;if(o.ok){score++;delete wrong[q.id]}else{wrong[q.id]={q,picked:o.t}}if(stars[q.id]){stars[q.id]={...stars[q.id],q,picked:o.t,missed:o.ok?(stars[q.id].missed||((stars[q.id].picked&&stars[q.id].picked!==q.opts[0])?stars[q.id].picked:'')):o.t};saveStars()}seen.add(q.id);saveSeen();saveWrong();stat();
     Array.from($('opts').children).forEach((el,k)=>{el.disabled=true;if(options[k].ok)el.classList.add('good');else if(k===i)el.classList.add('bad')});
     $('score').textContent=(pos+1)+' / '+round.length+' · 정답 '+score;showFeedback(q,o,i,options);$('next').textContent=pos===round.length-1?(continuous&&mode==='normal'?'새로운 문제 이어서 풀기':'결과 보기'):'다음 문제';$('next').hidden=false;
   });$('opts').append(b)});
@@ -131,7 +131,7 @@ function render(){
 function renderNotes(){
   stat();$('noteStar').setAttribute('aria-pressed',String(noteFilter==='star'));$('noteWrong').setAttribute('aria-pressed',String(noteFilter==='wrong'));const obj=noteFilter==='star'?stars:wrong;const list=entries(obj).reverse();const box=$('noteList');box.replaceChildren();$('notePractice').disabled=!list.length;$('notePractice').textContent=noteFilter==='star'?'별표 문제만 다시 풀기':'미해결 오답만 다시 풀기';
   if(!list.length){box.append(element('p','empty',noteFilter==='star'?'아직 별표한 문제가 없어. 문제 화면에서 ☆ 문제 저장을 누르면 여기 남아.':'현재 미해결 오답이 없어. 별표한 문제는 별표 탭에서 계속 볼 수 있어.'));return}
-  list.forEach(({q,picked})=>{const card=element('article','noteCard');const top=element('div','noteTop');top.append(element('span','small','레벨 '+q.l+' · '+q.p+'쪽'+(wrong[q.id]?' · 미해결':'') ));const s=element('button','noteStarBtn',stars[q.id]?'★':'☆');s.setAttribute('aria-label',stars[q.id]?'별표 해제':'별표 저장');s.setAttribute('aria-pressed',String(!!stars[q.id]));s.onclick=()=>toggleStar(q,picked);top.append(s);card.append(top,element('h3','',q.stem));if(q.lead)card.append(element('p','noteLead',q.lead));if(picked)card.append(element('p','small','마지막 선택: '+picked));const detail=element('details');detail.append(element('summary','','정답과 해설 보기'),element('p','noteAnswer','정답: '+q.opts[0]),element('p','noteLead',(typeof q.ex==='object'?q.ex:EXPLANATIONS[q.id]).right));card.append(detail);const retry=element('button','noteAction','이 문제 다시 풀기');retry.onclick=()=>startReview(noteFilter,q);card.append(retry);box.append(card)})
+  list.forEach(({q,picked,missed})=>{const card=element('article','noteCard');const top=element('div','noteTop');top.append(element('span','small','레벨 '+q.l+' · '+q.p+'쪽'+(wrong[q.id]?' · 미해결':'') ));const s=element('button','noteStarBtn',stars[q.id]?'★':'☆');s.setAttribute('aria-label',stars[q.id]?'별표 해제':'별표 저장');s.setAttribute('aria-pressed',String(!!stars[q.id]));s.onclick=()=>toggleStar(q,picked);top.append(s);card.append(top,element('h3','',q.stem));if(q.lead)card.append(element('p','noteLead',q.lead));if(missed)card.append(element('p','small','기록된 오답: '+missed));else if(picked)card.append(element('p','small','마지막 선택: '+picked));const detail=element('details');detail.append(element('summary','','정답과 해설 보기'),element('p','noteAnswer','정답: '+q.opts[0]),element('p','noteLead',(typeof q.ex==='object'?q.ex:EXPLANATIONS[q.id]).right));const originalMiss=missed||((picked&&picked!==q.opts[0])?picked:'');if(originalMiss){const qi=q.opts.indexOf(originalMiss);const expl=(typeof q.ex==='object'?q.ex:EXPLANATIONS[q.id]);if(qi>0)detail.append(element('p','noteLead','내가 틀렸던 이유: '+expl.wrong[qi-1]));}card.append(detail);const retry=element('button','noteAction','이 문제 다시 풀기');retry.onclick=()=>startReview(noteFilter,q);card.append(retry);box.append(card)})
 }
 document.querySelectorAll('[data-l]').forEach(b=>b.addEventListener('click',()=>{level=Number(b.dataset.l);startNormal()}));
 $('tabQuiz').onclick=()=>showTab('quiz');$('tabNotes').onclick=()=>showTab('notes');
